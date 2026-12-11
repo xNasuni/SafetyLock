@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include <Geode/ui/Layout.hpp>
+#include <Geode/utils/crypto.hpp>
 #include <arc/time/Sleep.hpp>
 
 using namespace geode::prelude;
@@ -694,7 +695,8 @@ class $modify(SafetyLockProfilePage, ProfilePage)
         auto bottomMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("bottom-menu"));
         if (bottomMenu)
         {
-            for (auto id : { "message-button", "friend-button", "requests-button", "settings-button", "block-button", "follow-button" })
+            for (auto id :
+                 { "message-button", "friend-button", "requests-button", "settings-button", "block-button", "follow-button", "report-button" })
             {
                 auto btn = typeinfo_cast<CCMenuItemSpriteExtra*>(bottomMenu->getChildByIDRecursive(id));
 
@@ -711,8 +713,8 @@ class $modify(SafetyLockProfilePage, ProfilePage)
             bottomMenu->updateLayout();
         }
 
-        auto leftMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("left-menu"));
-        if (leftMenu)
+        auto rightMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("right-menu"));
+        if (rightMenu)
         {
             auto commentsHistoryBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(this->getChildByIDRecursive("comment-history-button"));
 
@@ -725,7 +727,7 @@ class $modify(SafetyLockProfilePage, ProfilePage)
                 setButtonLocked(commentsHistoryBtn, CAN_VIEW_COMMENTS);
             }
 
-            leftMenu->updateLayout();
+            rightMenu->updateLayout();
         }
 
         auto mainMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("main-menu"));
@@ -733,6 +735,8 @@ class $modify(SafetyLockProfilePage, ProfilePage)
         {
             auto commentBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(mainMenu->getChildByIDRecursive("comment-button"));
             auto followBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(mainMenu->getChildByIDRecursive("follow-button"));
+            auto prevPageBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(mainMenu->getChildByIDRecursive("prev-page-button"));
+            auto nextPageBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(mainMenu->getChildByIDRecursive("next-page-button"));
 
             if (safetylock::m_silent)
             {
@@ -744,6 +748,9 @@ class $modify(SafetyLockProfilePage, ProfilePage)
                 setButtonLocked(commentBtn, CAN_MODIFY_ACCOUNT);
                 setButtonLocked(followBtn, CAN_MODIFY_ACCOUNT);
             }
+
+            setVisibleByUs(prevPageBtn, CAN_VIEW_COMMENTS);
+            setVisibleByUs(nextPageBtn, CAN_VIEW_COMMENTS);
         }
 
         auto followHint = typeinfo_cast<CCSprite*>(this->getChildByIDRecursive("follow-hint"));
@@ -790,6 +797,12 @@ class $modify(SafetyLockProfilePage, ProfilePage)
     {
         COND_SUDO_EXIT_IFNOT(CAN_MODIFY_ACCOUNT)
         ProfilePage::onFollow(sender);
+    }
+
+    void onReportUser(cocos2d::CCObject* sender)
+    {
+        COND_SUDO_EXIT_IFNOT(CAN_MODIFY_ACCOUNT)
+        ProfilePage::onReportUser(sender);
     }
 
     void onFriend(cocos2d::CCObject* sender)
@@ -853,15 +866,21 @@ class $modify(SafetyLockCommentCell, CommentCell)
     {
         auto deleteBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(this->getChildByIDRecursive("delete-button"));
         auto likeBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(this->getChildByIDRecursive("like-button"));
+        auto optionsBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(this->getChildByIDRecursive("options-button"));
         if (safetylock::m_silent)
         {
             setVisibleByUs(deleteBtn, CAN_MODIFY_ACCOUNT);
+            setVisibleByUs(optionsBtn, CAN_MODIFY_ACCOUNT);
         }
         else
         {
             setButtonLocked(deleteBtn, CAN_MODIFY_ACCOUNT);
         }
+
         setEnabledByUs(likeBtn, CAN_MODIFY_ACCOUNT);
+        setEnabledByUs(
+            optionsBtn, CAN_MODIFY_ACCOUNT
+        ); // TODO: geode-sdk/NodeIDs pull #203 not merged so I don't have node ids for this menu so this is the next best thing until that happens
     }
 
     void loadFromComment(GJComment* comment)
@@ -874,6 +893,12 @@ class $modify(SafetyLockCommentCell, CommentCell)
     {
         COND_SUDO_EXIT_IFNOT(CAN_MODIFY_ACCOUNT)
         CommentCell::onConfirmDelete(sender);
+    }
+
+    void onMoreOptions(CCObject* sender)
+    {
+        COND_SUDO_EXIT_IFNOT(CAN_MODIFY_ACCOUNT)
+        CommentCell::onMoreOptions(sender);
     }
 };
 
@@ -903,16 +928,34 @@ class $modify(SafetyLockLevelInfoLayer, LevelInfoLayer)
         {
             auto playBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(this->getChildByIDRecursive("play-button"));
             auto favoriteBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(this->getChildByIDRecursive("favorite-button"));
+            auto deathTrackerBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(this->getChildByIDRecursive("death-tracker-button"));
 
             if (safetylock::m_silent)
             {
                 setVisibleByUs(playBtn, CAN_PLAY_LEVEL);
                 setVisibleByUs(favoriteBtn, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(deathTrackerBtn, CAN_MODIFY_ACCOUNT);
             }
             else
             {
                 setButtonLocked(playBtn, CAN_PLAY_LEVEL);
                 setButtonLocked(favoriteBtn, CAN_MODIFY_ACCOUNT);
+                setButtonLocked(deathTrackerBtn, CAN_MODIFY_ACCOUNT);
+            }
+
+            auto otherMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("other-menu"));
+            if (otherMenu)
+            {
+                auto listBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(otherMenu->getChildByIDRecursive("list-button"));
+
+                if (safetylock::m_silent)
+                {
+                    setVisibleByUs(listBtn, CAN_MODIFY_ACCOUNT);
+                }
+                else
+                {
+                    setButtonLocked(listBtn, CAN_MODIFY_ACCOUNT);
+                }
             }
 
             auto leftSideMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("left-side-menu"));
@@ -920,16 +963,19 @@ class $modify(SafetyLockLevelInfoLayer, LevelInfoLayer)
             {
                 auto copyBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(leftSideMenu->getChildByIDRecursive("copy-button"));
                 auto deleteBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(leftSideMenu->getChildByIDRecursive("delete-button"));
+                auto deleteServerBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(leftSideMenu->getChildByIDRecursive("delete-server-button"));
 
                 if (safetylock::m_silent)
                 {
                     setVisibleByUs(copyBtn, CAN_CLONE_LEVEL);
                     setVisibleByUs(deleteBtn, CAN_MODIFY_ACCOUNT);
+                    setVisibleByUs(deleteServerBtn, CAN_MODIFY_ACCOUNT);
                 }
                 else
                 {
                     setButtonLocked(copyBtn, CAN_CLONE_LEVEL);
                     setButtonLocked(deleteBtn, CAN_MODIFY_ACCOUNT);
+                    setButtonLocked(deleteServerBtn, CAN_MODIFY_ACCOUNT);
                 }
 
                 leftSideMenu->updateLayout();
@@ -942,6 +988,7 @@ class $modify(SafetyLockLevelInfoLayer, LevelInfoLayer)
                 auto infoBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("info-button"));
                 auto likeBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("like-button"));
                 auto rateBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("rate-button"));
+                auto demonRateBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("demon-rate-button"));
 
                 if (safetylock::m_silent)
                 {
@@ -949,6 +996,7 @@ class $modify(SafetyLockLevelInfoLayer, LevelInfoLayer)
                     setVisibleByUs(infoBtn, CAN_VIEW_COMMENTS);
                     setVisibleByUs(likeBtn, CAN_MODIFY_ACCOUNT);
                     setVisibleByUs(rateBtn, CAN_MODIFY_ACCOUNT);
+                    setVisibleByUs(demonRateBtn, CAN_MODIFY_ACCOUNT);
                 }
                 else
                 {
@@ -956,6 +1004,7 @@ class $modify(SafetyLockLevelInfoLayer, LevelInfoLayer)
                     setButtonLocked(infoBtn, CAN_VIEW_COMMENTS);
                     setButtonLocked(likeBtn, CAN_MODIFY_ACCOUNT);
                     setButtonLocked(rateBtn, CAN_MODIFY_ACCOUNT);
+                    setButtonLocked(demonRateBtn, CAN_MODIFY_ACCOUNT);
                 }
 
                 if (auto layout = typeinfo_cast<AxisLayout*>(rightSideMenu->getLayout()))
@@ -1032,14 +1081,21 @@ class $modify(SafetyLockLevelInfoLayer, LevelInfoLayer)
         COND_SUDO_EXIT_IFNOT(CAN_MODIFY_ACCOUNT)
         LevelInfoLayer::onFavorite(sender);
     }
+
+    void onDeathTracker(CCObject* sender)
+    {
+        COND_SUDO_EXIT_IFNOT(CAN_MODIFY_ACCOUNT)
+        LevelInfoLayer::onDeathTracker(sender);
+    }
 };
 
 #include <Geode/modify/InfoLayer.hpp>
 class $modify(SafetyLockInfoLayer, InfoLayer)
 {
-    bool init(GJGameLevel* level, GJUserScore* score, GJLevelList* list)
+
+    bool init(GJGameLevel* level, GJUserScore* score, GJLevelList* list, GJEditorSoundConfig* soundConfig)
     {
-        if (!InfoLayer::init(level, score, list))
+        if (!InfoLayer::init(level, score, list, soundConfig))
         {
             return false;
         }
@@ -1052,6 +1108,7 @@ class $modify(SafetyLockInfoLayer, InfoLayer)
     {
         auto commentBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(this->getChildByIDRecursive("comment-button"));
         auto reportBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(this->getChildByIDRecursive("report-button"));
+        auto switchPageMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("switch-page-menu"));
         if (safetylock::m_silent)
         {
             setVisibleByUs(commentBtn, CAN_MODIFY_ACCOUNT);
@@ -1062,6 +1119,8 @@ class $modify(SafetyLockInfoLayer, InfoLayer)
             setButtonLocked(commentBtn, CAN_MODIFY_ACCOUNT);
             setButtonLocked(reportBtn, CAN_MODIFY_ACCOUNT);
         }
+
+        setVisibleByUs(switchPageMenu, CAN_VIEW_COMMENTS);
     }
 
     void onComment(CCObject* sender)
@@ -1097,13 +1156,17 @@ class $modify(SafetyLockLevelBrowserLayer, LevelBrowserLayer)
         if (deleteMenu)
         {
             auto deleteBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(deleteMenu->getChildByIDRecursive("delete-button"));
-            if (deleteBtn)
+            auto deleteSelectedBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(deleteMenu->getChildByIDRecursive("delete-selected-button"));
+            auto selectAllBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(deleteMenu->getChildByIDRecursive("select-all-button"));
+            if (safetylock::m_silent)
             {
-                if (safetylock::m_silent)
-                {
-                    setVisibleByUs(deleteBtn, CAN_MODIFY_ACCOUNT);
-                }
-                else
+                setVisibleByUs(deleteBtn, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(deleteSelectedBtn, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(selectAllBtn, CAN_MODIFY_ACCOUNT);
+            }
+            else
+            {
+                if (deleteBtn)
                 {
                     if (auto bs = typeinfo_cast<ButtonSprite*>(deleteBtn->getNormalImage()))
                     {
@@ -1112,8 +1175,10 @@ class $modify(SafetyLockLevelBrowserLayer, LevelBrowserLayer)
                             setVisibleByUs(sprite, CAN_MODIFY_ACCOUNT);
                         }
                     }
-                    setButtonLocked(deleteBtn, CAN_MODIFY_ACCOUNT);
                 }
+                setButtonLocked(deleteBtn, CAN_MODIFY_ACCOUNT);
+                setButtonLocked(deleteSelectedBtn, CAN_MODIFY_ACCOUNT);
+                setButtonLocked(selectAllBtn, CAN_MODIFY_ACCOUNT);
             }
         }
 
@@ -1121,13 +1186,52 @@ class $modify(SafetyLockLevelBrowserLayer, LevelBrowserLayer)
         if (savedMenu)
         {
             auto deleteBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(savedMenu->getChildByIDRecursive("delete-button"));
+            if (deleteBtn)
+            {
+                if (safetylock::m_silent)
+                {
+                    setVisibleByUs(deleteBtn, CAN_MODIFY_ACCOUNT);
+                }
+                else
+                {
+                    setButtonLocked(deleteBtn, CAN_MODIFY_ACCOUNT);
+                }
+            }
+        }
+
+        auto bottomLeftMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("bottom-left-menu"));
+        if (bottomLeftMenu)
+        {
+            auto importBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(bottomLeftMenu->getChildByIDRecursive("import-button"));
+            auto backupsBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(bottomLeftMenu->getChildByIDRecursive("backups-button"));
             if (safetylock::m_silent)
             {
-                setVisibleByUs(deleteBtn, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(importBtn, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(backupsBtn, CAN_MODIFY_ACCOUNT);
             }
             else
             {
-                setButtonLocked(deleteBtn, CAN_MODIFY_ACCOUNT);
+                setButtonLocked(importBtn, CAN_MODIFY_ACCOUNT);
+                setButtonLocked(backupsBtn, CAN_MODIFY_ACCOUNT);
+            }
+        }
+
+        auto newLevelMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("new-level-menu"));
+        if (newLevelMenu)
+        {
+            if (this->m_searchObject->m_searchType == SearchType::MyLists)
+            {
+                auto newBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(newLevelMenu->getChildByIDRecursive("new-level-button"));
+                if (safetylock::m_silent)
+                {
+                    setVisibleByUs(newBtn, CAN_MODIFY_ACCOUNT);
+                }
+                else
+                {
+                    setButtonLocked(newBtn, CAN_MODIFY_ACCOUNT);
+                }
+
+                newLevelMenu->updateLayout();
             }
         }
     }
@@ -1144,11 +1248,35 @@ class $modify(SafetyLockLevelBrowserLayer, LevelBrowserLayer)
         LevelBrowserLayer::onRemoveAllFavorites(sender);
     }
 
-    void onDeleteSelected(CCObject* sender)
+    void onToggleAllObjects(CCObject* sender)
     {
         COND_SUDO_EXIT_IFNOT(CAN_MODIFY_ACCOUNT)
-        LevelBrowserLayer::onDeleteSelected(sender);
+        LevelBrowserLayer::onToggleAllObjects(sender);
     }
+
+    void onImportLevels(CCObject* sender)
+    {
+        COND_SUDO_EXIT_IFNOT(CAN_MODIFY_ACCOUNT)
+        LevelBrowserLayer::onImportLevels(sender);
+    }
+
+    void onBackups(CCObject* sender)
+    {
+        COND_SUDO_EXIT_IFNOT(CAN_MODIFY_ACCOUNT)
+        LevelBrowserLayer::onBackups(sender);
+    }
+
+    void onNew(CCObject* sender)
+    {
+        if (this->m_searchObject->m_searchType == SearchType::MyLists)
+        {
+            COND_SUDO_EXIT_IFNOT(CAN_MODIFY_ACCOUNT)
+        }
+
+        LevelBrowserLayer::onNew(sender);
+    }
+
+
 
     void setupLevelBrowser(CCArray* levels)
     {
@@ -1250,24 +1378,47 @@ class $modify(SafetyLockLevelListLayer, LevelListLayer)
     {
         if (auto rightSideMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("right-side-menu")))
         {
-            CCMenuItemSpriteExtra* infoButton = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("info-button"));
-            CCMenuItemSpriteExtra* likeButton = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("like-button"));
-            CCMenuItemSpriteExtra* copyButton = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("copy-button"));
-            CCMenuItemSpriteExtra* favoriteButton = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("favorite-button"));
+            CCMenuItemSpriteExtra* infoBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("info-button"));
+            CCMenuItemSpriteExtra* likeBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("like-button"));
+            CCMenuItemSpriteExtra* copyBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("copy-button"));
+            CCMenuItemSpriteExtra* favoriteBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("favorite-button"));
 
             if (safetylock::m_silent)
             {
-                setVisibleByUs(infoButton, CAN_VIEW_COMMENTS);
-                setVisibleByUs(likeButton, CAN_MODIFY_ACCOUNT);
-                setVisibleByUs(copyButton, CAN_MODIFY_ACCOUNT);
-                setVisibleByUs(favoriteButton, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(infoBtn, CAN_VIEW_COMMENTS);
+                setVisibleByUs(likeBtn, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(copyBtn, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(favoriteBtn, CAN_MODIFY_ACCOUNT);
             }
             else
             {
-                setButtonLocked(infoButton, CAN_VIEW_COMMENTS);
-                setButtonLocked(likeButton, CAN_MODIFY_ACCOUNT);
-                setButtonLocked(copyButton, CAN_MODIFY_ACCOUNT);
-                setButtonLocked(favoriteButton, CAN_MODIFY_ACCOUNT);
+                setButtonLocked(infoBtn, CAN_VIEW_COMMENTS);
+                setButtonLocked(likeBtn, CAN_MODIFY_ACCOUNT);
+                setButtonLocked(copyBtn, CAN_MODIFY_ACCOUNT);
+                setButtonLocked(favoriteBtn, CAN_MODIFY_ACCOUNT);
+            }
+
+            auto deleteBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("delete-button"));
+            auto descriptionBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("description-button"));
+            auto editModeBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("edit-mode-button"));
+            auto difficultyBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("difficulty-button"));
+            auto uploadBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(rightSideMenu->getChildByIDRecursive("upload-button"));
+            if (safetylock::m_silent)
+            {
+                setVisibleByUs(deleteBtn, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(descriptionBtn, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(editModeBtn, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(difficultyBtn, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(deleteBtn, CAN_MODIFY_ACCOUNT);
+                setVisibleByUs(uploadBtn, CAN_MODIFY_ACCOUNT);
+            }
+            else
+            {
+                setButtonLocked(deleteBtn, CAN_MODIFY_ACCOUNT);
+                setButtonLocked(descriptionBtn, CAN_MODIFY_ACCOUNT);
+                setButtonLocked(editModeBtn, CAN_MODIFY_ACCOUNT);
+                setButtonLocked(difficultyBtn, CAN_MODIFY_ACCOUNT);
+                setButtonLocked(uploadBtn, CAN_MODIFY_ACCOUNT);
             }
 
             if (auto layout = typeinfo_cast<AxisLayout*>(rightSideMenu->getLayout()))
@@ -1319,10 +1470,10 @@ class $modify(SafetyLockEditLevelLayer, EditLevelLayer)
 
     void applyLocks()
     {
-        auto levelActionsMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("level-actions-menu"));
-        if (levelActionsMenu)
+        auto infoButtonMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("info-button-menu"));
+        if (infoButtonMenu)
         {
-            auto deleteBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(levelActionsMenu->getChildByIDRecursive("delete-button"));
+            auto deleteBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(infoButtonMenu->getChildByIDRecursive("delete-button"));
 
             if (safetylock::m_silent)
             {
@@ -1332,8 +1483,23 @@ class $modify(SafetyLockEditLevelLayer, EditLevelLayer)
             {
                 setButtonLocked(deleteBtn, CAN_MODIFY_ACCOUNT);
             }
+        }
 
-            levelActionsMenu->updateLayout();
+        auto levelEditMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("level-edit-menu"));
+        if (levelEditMenu)
+        {
+            auto shareBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(levelEditMenu->getChildByIDRecursive("share-button"));
+
+            if (safetylock::m_silent)
+            {
+                setVisibleByUs(shareBtn, CAN_MODIFY_ACCOUNT);
+            }
+            else
+            {
+                setButtonLocked(shareBtn, CAN_MODIFY_ACCOUNT);
+            }
+
+            levelEditMenu->updateLayout();
         }
     }
 
@@ -1341,6 +1507,47 @@ class $modify(SafetyLockEditLevelLayer, EditLevelLayer)
     {
         COND_SUDO_EXIT_IFNOT(CAN_MODIFY_ACCOUNT)
         EditLevelLayer::confirmDelete(sender);
+    }
+
+    void onShare(CCObject* sender)
+    {
+        COND_SUDO_EXIT_IFNOT(CAN_MODIFY_ACCOUNT)
+        EditLevelLayer::onShare(sender);
+    }
+};
+
+#include <Geode/modify/PauseLayer.hpp>
+class $modify(SafetyLockPauseLayer, PauseLayer)
+{
+    void customSetup()
+    {
+        PauseLayer::customSetup();
+        this->applyLocks();
+    }
+
+    void applyLocks()
+    {
+        auto leftButtonMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("left-button-menu"));
+        if (leftButtonMenu)
+        {
+            auto deathTrackerBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(leftButtonMenu->getChildByIDRecursive("death-tracker-button"));
+            auto deathMarkersBtn = typeinfo_cast<CCMenuItemSpriteExtra*>(leftButtonMenu->getChildByIDRecursive("death-markers-button"));
+
+            // TODO: add lock stuff back when geode has it available,
+            // right now there's no easy way to block the clicks
+            //  if (safetylock::m_silent)
+            //  {
+            setVisibleByUs(deathTrackerBtn, CAN_MODIFY_ACCOUNT);
+            setVisibleByUs(deathMarkersBtn, CAN_MODIFY_ACCOUNT);
+            // }
+            // else
+            // {
+            //     setButtonLocked(deathTrackerBtn, CAN_MODIFY_ACCOUNT);
+            //     setButtonLocked(deathMarkersBtn, CAN_MODIFY_ACCOUNT);
+            // }
+
+            leftButtonMenu->updateLayout();
+        }
     }
 };
 
@@ -1371,6 +1578,7 @@ static void refreshScene(CCNode* scene)
     refreshLayers<CreatorLayer, SafetyLockCreatorLayer>(scene);
     refreshLayers<LevelListLayer, SafetyLockLevelListLayer>(scene);
     refreshLayers<EditLevelLayer, SafetyLockEditLevelLayer>(scene);
+    refreshLayers<PauseLayer, SafetyLockPauseLayer>(scene);
 }
 
 void refreshAllScenes()
